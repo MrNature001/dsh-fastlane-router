@@ -1,0 +1,61 @@
+{
+  "name": "dsh-fastlane-router",
+  "version": "1.0.0",
+  "private": false,
+  "description": "Dual-layer automatic model routing and lightweight feedback memory for DeepSeek Harness: DeepSeek fast path, expert escalation, fast fallback, local /fb learning.",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "classifier.js",
+    "feedback.js",
+    "router.config.json",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "docs",
+    "assets",
+    "examples",
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "CONTRIBUTING.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "dsh": ">=0.3.0-0 <0.4.0-0",
+    "node": ">=24.9.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "license": "MIT",
+  "author": "Fastlane Router contributors",
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "model-routing",
+    "reasoning-effort",
+    "feedback-memory",
+    "auto-router",
+    "dsh"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MrNature001/dsh-fastlane-router.git"
+  },
+  "homepage": "https://github.com/MrNature001/dsh-fastlane-router#readme",
+  "bugs": {
+    "url": "https://github.com/MrNature001/dsh-fastlane-router/issues"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

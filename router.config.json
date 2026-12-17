@@ -1,0 +1,441 @@
+{
+  "schemaVersion": 2,
+  "enabled": true,
+  "defaultRole": "simple_default",
+  "effortPolicy": {
+    "maxPremiumEffort": "high",
+    "maxFastEffort": "max",
+    "forbidPremiumDefault": [
+      "xhigh",
+      "max"
+    ]
+  },
+  "ordinary": {
+    "label": "普通问答/简单默认",
+    "primary": {
+      "provider": "deepseek-account",
+      "model": "deepseek-flash",
+      "label": "DeepSeek-V4.1-Flash 1214"
+    },
+    "backup": {
+      "provider": "deepseek-account",
+      "model": "deepseek-v4-pro",
+      "label": "DeepSeek-V4-Pro"
+    },
+    "premium": null,
+    "effort": {
+      "fast": {
+        "normal": "off",
+        "hard": "max",
+        "extreme": "max"
+      },
+      "backup": {
+        "normal": "low",
+        "hard": "max",
+        "extreme": "max"
+      },
+      "premium": null
+    },
+    "premiumAt": [],
+    "allowPremiumOnToolError": false
+  },
+  "roles": {
+    "code_backend_strong": {
+      "label": "复杂后端/系统架构/算法工程",
+      "primary": {
+        "provider": "deepseek-account",
+        "model": "deepseek-flash",
+        "label": "DeepSeek-V4.1-Flash 1214"
+      },
+      "backup": {
+        "provider": "deepseek-account",
+        "model": "deepseek-v4-pro",
+        "label": "DeepSeek-V4-Pro"
+      },
+      "premium": {
+        "provider": "example-backend",
+        "model": "example-backend-pro",
+        "label": "example-backend-pro"
+      },
+      "effort": {
+        "fast": {
+          "normal": "medium",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "backup": {
+          "normal": "low",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "premium": {
+          "normal": "low",
+          "hard": "medium",
+          "extreme": "high"
+        }
+      },
+      "premiumAt": [
+        "hard",
+        "extreme"
+      ],
+      "allowPremiumOnToolError": true
+    },
+    "frontend_ui": {
+      "label": "前端/UI/Web",
+      "primary": {
+        "provider": "deepseek-account",
+        "model": "deepseek-flash",
+        "label": "DeepSeek-V4.1-Flash 1214"
+      },
+      "backup": {
+        "provider": "deepseek-account",
+        "model": "deepseek-v4-pro",
+        "label": "DeepSeek-V4-Pro"
+      },
+      "premium": {
+        "provider": "example-frontend",
+        "model": "example-fast-expert",
+        "label": "example-fast-expert"
+      },
+      "effort": {
+        "fast": {
+          "normal": "medium",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "backup": {
+          "normal": "low",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "premium": {
+          "normal": "medium",
+          "hard": "medium",
+          "extreme": "medium"
+        }
+      },
+      "premiumAt": [
+        "hard",
+        "extreme"
+      ],
+      "allowPremiumOnToolError": true
+    },
+    "creative_chinese": {
+      "label": "中文/创意写作/去AI味",
+      "primary": {
+        "provider": "deepseek-account",
+        "model": "deepseek-flash",
+        "label": "DeepSeek-V4.1-Flash 1214"
+      },
+      "backup": {
+        "provider": "deepseek-account",
+        "model": "deepseek-v4-pro",
+        "label": "DeepSeek-V4-Pro"
+      },
+      "premium": {
+        "provider": "example-creative",
+        "model": "example-creative-pro",
+        "label": "example-creative-pro"
+      },
+      "effort": {
+        "fast": {
+          "normal": "medium",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "backup": {
+          "normal": "low",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "premium": {
+          "normal": "medium",
+          "hard": "medium",
+          "extreme": "medium"
+        }
+      },
+      "premiumAt": [
+        "hard",
+        "extreme"
+      ],
+      "allowPremiumOnToolError": true
+    },
+    "math_reasoning": {
+      "label": "数学/形式推理/竞赛题",
+      "primary": {
+        "provider": "deepseek-account",
+        "model": "deepseek-flash",
+        "label": "DeepSeek-V4.1-Flash 1214"
+      },
+      "backup": {
+        "provider": "deepseek-account",
+        "model": "deepseek-v4-pro",
+        "label": "DeepSeek-V4-Pro"
+      },
+      "premium": {
+        "provider": "example-math",
+        "model": "example-reasoning-pro",
+        "label": "example-reasoning-pro"
+      },
+      "effort": {
+        "fast": {
+          "normal": "medium",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "backup": {
+          "normal": "low",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "premium": {
+          "normal": "medium",
+          "hard": "high",
+          "extreme": "high"
+        }
+      },
+      "premiumAt": [
+        "hard",
+        "extreme"
+      ],
+      "allowPremiumOnToolError": true
+    },
+    "knowledge_pro": {
+      "label": "科学/法律/金融/专业知识",
+      "primary": {
+        "provider": "deepseek-account",
+        "model": "deepseek-flash",
+        "label": "DeepSeek-V4.1-Flash 1214"
+      },
+      "backup": {
+        "provider": "deepseek-account",
+        "model": "deepseek-v4-pro",
+        "label": "DeepSeek-V4-Pro"
+      },
+      "premium": {
+        "provider": "example-knowledge",
+        "model": "example-reasoning-pro",
+        "label": "example-reasoning-pro"
+      },
+      "effort": {
+        "fast": {
+          "normal": "low",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "backup": {
+          "normal": "low",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "premium": {
+          "normal": "low",
+          "hard": "medium",
+          "extreme": "high"
+        }
+      },
+      "premiumAt": [
+        "hard",
+        "extreme"
+      ],
+      "allowPremiumOnToolError": true
+    },
+    "gui_automation": {
+      "label": "电脑操作/桌面自动化/GUI",
+      "primary": {
+        "provider": "deepseek-account",
+        "model": "deepseek-flash",
+        "label": "DeepSeek-V4.1-Flash 1214"
+      },
+      "backup": {
+        "provider": "deepseek-account",
+        "model": "deepseek-v4-pro",
+        "label": "DeepSeek-V4-Pro"
+      },
+      "premium": {
+        "provider": "example-gui",
+        "model": "example-reasoning-pro",
+        "label": "example-reasoning-pro"
+      },
+      "effort": {
+        "fast": {
+          "normal": "low",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "backup": {
+          "normal": "low",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "premium": {
+          "normal": "medium",
+          "hard": "high",
+          "extreme": "high"
+        }
+      },
+      "premiumAt": [
+        "hard",
+        "extreme"
+      ],
+      "allowPremiumOnToolError": false,
+      "premiumOnlyModes": [
+        "planning_analysis"
+      ]
+    },
+    "terminal_devops": {
+      "label": "终端/DevOps/批量脚本",
+      "primary": {
+        "provider": "deepseek-account",
+        "model": "deepseek-flash",
+        "label": "DeepSeek-V4.1-Flash 1214"
+      },
+      "backup": {
+        "provider": "deepseek-account",
+        "model": "deepseek-v4-pro",
+        "label": "DeepSeek-V4-Pro"
+      },
+      "premium": {
+        "provider": "example-frontend",
+        "model": "example-fast-expert",
+        "label": "example-fast-expert"
+      },
+      "effort": {
+        "fast": {
+          "normal": "low",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "backup": {
+          "normal": "low",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "premium": {
+          "normal": "medium",
+          "hard": "high",
+          "extreme": "high"
+        }
+      },
+      "premiumAt": [
+        "hard",
+        "extreme"
+      ],
+      "allowPremiumOnToolError": true
+    },
+    "docs_long_context": {
+      "label": "文档/表格/长上下文",
+      "primary": {
+        "provider": "deepseek-account",
+        "model": "deepseek-flash",
+        "label": "DeepSeek-V4.1-Flash 1214"
+      },
+      "backup": {
+        "provider": "deepseek-account",
+        "model": "deepseek-v4-pro",
+        "label": "DeepSeek-V4-Pro"
+      },
+      "premium": {
+        "provider": "example-docs",
+        "model": "example-reasoning-pro",
+        "label": "example-reasoning-pro"
+      },
+      "effort": {
+        "fast": {
+          "normal": "low",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "backup": {
+          "normal": "low",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "premium": {
+          "normal": "low",
+          "hard": "medium",
+          "extreme": "high"
+        }
+      },
+      "premiumAt": [
+        "hard",
+        "extreme"
+      ],
+      "allowPremiumOnToolError": true
+    },
+    "multimodal_screen": {
+      "label": "多模态/截图读屏",
+      "primary": {
+        "provider": "deepseek-account",
+        "model": "deepseek-flash",
+        "label": "DeepSeek-V4.1-Flash 1214"
+      },
+      "backup": {
+        "provider": "deepseek-account",
+        "model": "deepseek-v4-pro",
+        "label": "DeepSeek-V4-Pro"
+      },
+      "premium": {
+        "provider": "example-vision",
+        "model": "example-reasoning-pro",
+        "label": "example-reasoning-pro"
+      },
+      "effort": {
+        "fast": {
+          "normal": "low",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "backup": {
+          "normal": "low",
+          "hard": "max",
+          "extreme": "max"
+        },
+        "premium": {
+          "normal": "low",
+          "hard": "medium",
+          "extreme": "high"
+        }
+      },
+      "premiumAt": [
+        "hard",
+        "extreme"
+      ],
+      "allowPremiumOnToolError": true
+    }
+  },
+  "routing": {
+    "minRoleScore": 3,
+    "autoRetry": true,
+    "escalateOnToolError": true,
+    "maxRecoveriesPerTask": 6,
+    "sameModelFailureThreshold": 2,
+    "failureWindowMinutes": 30,
+    "cooldownMinutes": 30,
+    "accountProvider": "deepseek-account",
+    "retryDelayMs": 60,
+    "idlePollMs": 25,
+    "maxIdlePolls": 400,
+    "decisionLogMaxBytes": 2097152,
+    "premiumFirstProgressMs": 12000,
+    "premiumIdleMs": 15000,
+    "premiumTotalMs": 60000,
+    "premiumMaxToolSteps": 12,
+    "premiumFailStreakToCool": 2,
+    "gui": {
+      "baseMaxSteps": 24,
+      "slowReduction": 8,
+      "minMaxSteps": 6,
+      "stepsFeedbackMaxSteps": 12,
+      "persistentStepsMaxSteps": 8
+    }
+  },
+  "feedback": {
+    "directory": "$DSH_HOME/storages/dsh-fastlane-router/feedback",
+    "compactEvery": 20,
+    "repeatThreshold": 2,
+    "streakMaxAgeDays": 14,
+    "stepsOneShotMax": 12,
+    "stepsPersistentMax": 8
+  }
+}

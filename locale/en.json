@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Fastlane Router — DeepSeek fast path + expert escalation",
+    "description": "Routes each task through a cheap DeepSeek fast lane, escalates only for complex or final-review work, falls back fast, and learns from one-line /fb feedback."
+  }
+}
