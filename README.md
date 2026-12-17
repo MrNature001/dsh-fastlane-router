@@ -34,7 +34,7 @@ Fastlane separates the two decisions:
 |---|---|
 | 🛣️ **Nine capability slots** | Backend, frontend, creative, math, knowledge, GUI, terminal/DevOps, documents, multimodal — plus an ordinary default. |
 | 🧩 **Decoupled mapping** | Task logic knows roles, never model names. Change `provider` / `model` / effort in one JSON file. |
-| ⚡ **DeepSeek fast path** | DeepSeek Flash primary and V4-Pro account backup; `hard`/`extreme` DeepSeek work may use `max`. |
+| ⚡ **DeepSeek Flash fast path** | Flash is the default and the only automatic DeepSeek route. DeepSeek `hard`/`extreme` work may use `max`; the router never switches to V4-Pro. |
 | 🎯 **Capability-aware effort** | Effort is clamped to the provider's real catalog and a configured ceiling. Non-DeepSeek experts never default to `xhigh`/`max`. |
 | 🧯 **Fast fallback** | Premium failures return to DeepSeek. First-progress, idle-stream, total-duration, and tool-loop guards prevent infinite waiting. |
 | 🖥️ **GUI discipline** | DeepSeek owns real multi-step interaction; a hard tool-step fuse prevents loops. Vision experts are limited to planning / exception analysis. |
@@ -51,8 +51,7 @@ flowchart LR
     P --> D{DeepSeek fast lane}
     D -->|ordinary / draft / GUI execution| F[deepseek-flash]
     D -->|hard or final review| E[Configured expert<br/>low · medium · high only]
-    F -->|failure| B[deepseek-v4-pro backup]
-    B -->|failure, if allowed| E
+    F -->|failure, if slot/mode allows| E
     E -->|error / too slow / stuck / loop| F
     E -->|completed| R[Result]
     F -->|completed| R
@@ -92,7 +91,7 @@ Everything lives in [`router.config.json`](router.config.json). The shipped non-
 
 ### Shipped example policy
 
-- `ordinary` and all nine `primary` / `backup` entries point to the real account models `deepseek-account/deepseek-flash` and `deepseek-account/deepseek-v4-pro`.
+- `ordinary` and all nine `primary` entries point to `deepseek-account/deepseek-flash`. Every optional `backup` is `null`: V4-Pro is no longer an automatic fallback. Leaving V4-Pro visible in the model picker does not make it a routing target.
 - `example-*` expert providers/models are illustrations for `claude-opus-5-5`, `gpt-6.3-astra`, `gpt-6.2-sol`, and `gemini-4-neon` in the author's test environment. Rename them to your own DSH provider IDs; they are not bundled or assumed to exist.
 - Effort matrices are data. For DeepSeek, `normal` follows the low-latency choices and `hard`/`extreme` may use `max`. Expert targets are capped at `high`.
 
@@ -100,11 +99,10 @@ Everything lives in [`router.config.json`](router.config.json). The shipped non-
 "code_backend_strong": {
   "label": "Backend / architecture / algorithms",
   "primary": { "provider": "deepseek-account", "model": "deepseek-flash", "label": "DeepSeek-V4.1-Flash" },
-  "backup":  { "provider": "deepseek-account", "model": "deepseek-v4-pro", "label": "DeepSeek-V4-Pro" },
+  "backup": null,
   "premium": { "provider": "example-backend", "model": "example-backend-pro", "label": "Your strong backend model" },
   "effort": {
     "fast":    { "normal": "medium", "hard": "max", "extreme": "max" },
-    "backup":  { "normal": "low",    "hard": "max", "extreme": "max" },
     "premium": { "normal": "low",    "hard": "medium", "extreme": "high" }
   },
   "premiumAt": ["hard", "extreme"],
@@ -131,15 +129,15 @@ Logs and feedback retain both `effortDesired` and `effortApplied`. It will never
 
 ## Failure & speed policy
 
-1. **DeepSeek primary error** → account backup → configured expert if this slot/mode allows it.
-2. **Expert error, timeout, stall, or tool error** → unvisited DeepSeek route immediately. Never switch sideways to another premium.
+1. **DeepSeek Flash error** → the configured expert directly if this slot/mode allows it and Flash itself is not cooling; ordinary/GUI-execution slots surface the error. There is no automatic V4-Pro backup.
+2. **Expert error, timeout, stall, or tool error** → DeepSeek Flash immediately, even when Flash handed the task to that expert after a tool error. If Flash already failed at provider level in this task or is cooling, recovery stops. Never switch to V4-Pro, never switch sideways to another premium.
 3. **Premium watchdogs** (defaults, all adjustable under `routing`):
    - `premiumFirstProgressMs: 12000` — no first progress.
    - `premiumIdleMs: 15000` — stream goes quiet.
    - `premiumTotalMs: 60000` — one attempt runs too long.
    - `premiumMaxToolSteps: 12` — suspected tool loop.
-   On trigger: cancel that attempt, select an unvisited DeepSeek fallback, and auto-continue after the Agent becomes idle.
-4. **Already-failed routes are skipped** within the task. Recovery is bounded by `maxRecoveriesPerTask`.
+   On trigger: cancel that attempt, select DeepSeek Flash when it is not provider-failed/cooling, and auto-continue after the Agent becomes idle.
+4. **Provider-failed routes are not retried** within the task. Returning an expert to Flash after a tool handoff is a deliberate rollback, not a loop. Recovery is bounded by `maxRecoveriesPerTask`.
 5. **Session-local recovery stays local**: `IMAGE_OFFLOAD_REQUIRED`, `CONTEXT_WINDOW_EXCEEDED`, `CONTENT_REFUSED`, cancellations, replay/compaction state errors pass to DSH's built-in recovery hooks. They never poison model health.
 6. **`@ds` is sacred**: an explicit `@ds` / account-only instruction pins the whole conversation to the account model. Existing effort is preserved, no model switch is issued, failures do not fan out to experts, and feedback tokens are not consumed while pinned.
 7. **GUI execution never escalates to a vision expert mid-clicking.** Only a pure planning/exception-analysis turn may use the configured GUI expert.

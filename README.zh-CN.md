@@ -34,7 +34,7 @@ Fastlane 把这两件事拆开：
 |---|---|
 | 🛣️ **九类能力槽位** | 后端、前端、创意、数学、知识、GUI、终端/DevOps、文档、多模态，加一个普通默认槽。 |
 | 🧩 **角色与模型解耦** | 分类逻辑只认识角色，不认识模型名；换模型只改一个 JSON 的 `provider/model/effort`。 |
-| ⚡ **DeepSeek 快路径** | Flash 主模型、V4-Pro 账号备选；DeepSeek 的 hard/extreme 与“可能较难”信号可直接 `max`。 |
+| ⚡ **DeepSeek Flash 快路径** | Flash 是默认且唯一自动使用的 DeepSeek 模型；困难任务可直接 `max`，绝不自动切 V4-Pro。 |
 | 🎯 **能力感知档位** | 按 Provider 实际声明的 reasoning effort 与上限收敛；非 DeepSeek 专家默认最多 `high`。 |
 | 🧯 **快速回退** | 专家报错/超时/卡顿/工具报错立即回 DeepSeek；首进度、空闲、总时长、工具循环均有看门狗。 |
 | 🖥️ **GUI 安全边界** | 实际点屏由 DeepSeek 主导，工具步上限硬熔断；视觉专家只用于规划/异常分析。 |
@@ -51,8 +51,7 @@ flowchart LR
     P --> D{DeepSeek 默认车道}
     D -->|普通/初稿/GUI执行| F[deepseek-flash]
     D -->|复杂/终审/质保| E[对应专家<br/>low/medium/high]
-    F -->|失败| B[deepseek-v4-pro 备选]
-    B -->|失败且允许| E
+    F -->|失败且槽位/模式允许| E
     E -->|报错/慢/卡/循环| F
     F -->|完成| R[交付]
     E -->|完成| R
@@ -79,17 +78,16 @@ dsh plugin --profile desktop add (Get-Location).Path
 
 ## 配置映射
 
-只改 [`router.config.json`](router.config.json)。普通默认、九个槽位的 `primary` / `backup` 使用真实账号模型 ID `deepseek-account/deepseek-flash`、`deepseek-account/deepseek-v4-pro`；**随包的非 DeepSeek `example-*` 全是占位示例**，不会凭空生效。请把它们替换成你自己 DSH 目录中真实存在的强模型 `provider/model`。本项目不分发也不修改 Base URL 或 API Key。
+只改 [`router.config.json`](router.config.json)。普通默认、九个槽位的 `primary` 均为真实账号模型 `deepseek-account/deepseek-flash`；所有可选 `backup` 为 `null`，**不再自动选择 V4-Pro**（即使模型选择器仍显示 V4-Pro，它也不会被路由逻辑作为备用）。**随包的非 DeepSeek `example-*` 全是占位示例**，不会凭空生效。请把它们替换成你自己 DSH 目录中真实存在的强模型 `provider/model`。本项目不分发也不修改 Base URL 或 API Key。
 
 ```jsonc
 "code_backend_strong": {
   "label": "复杂后端/系统架构/算法工程",
   "primary": { "provider": "deepseek-account", "model": "deepseek-flash", "label": "DeepSeek-V4.1-Flash" },
-  "backup":  { "provider": "deepseek-account", "model": "deepseek-v4-pro", "label": "DeepSeek-V4-Pro" },
+  "backup": null,
   "premium": { "provider": "example-backend", "model": "example-backend-pro", "label": "你的强后端模型" },
   "effort": {
     "fast":    { "normal": "medium", "hard": "max", "extreme": "max" },
-    "backup":  { "normal": "low",    "hard": "max", "extreme": "max" },
     "premium": { "normal": "low",    "hard": "medium", "extreme": "high" }
   },
   "premiumAt": ["hard", "extreme"],
@@ -116,10 +114,10 @@ Fastlane 专家上限：high
 
 ## 失败与速度策略
 
-1. **DeepSeek 主模型失败** → 账号 V4-Pro 备选 → 槽位/模式允许时升专家。
-2. **专家失败** → 立即回未尝试的 DeepSeek，不横跳到另一个专家。
-3. **专家看门狗**（`routing` 可调）：首进度 `12s`、流空闲 `15s`、单次总时长 `60s`、疑似工具循环超过 `12` 步。触发即取消该次尝试、选择 DeepSeek、待 Agent idle 后自动续跑。
-4. **同一任务不重试已失败路线**，总恢复次数有上限 `maxRecoveriesPerTask`。
+1. **DeepSeek Flash 失败** → 若槽位/模式允许且 Flash 自身未处于故障冷却，直接升该槽位专家；普通默认槽、GUI 执行等不允许升级的槽位直接报错。**不会切 V4-Pro。**
+2. **专家失败/超时/卡顿/工具报错** → 立即回 DeepSeek Flash，即使 Flash 先前只是因为工具报错把任务交给专家也允许回到 Flash；若 Flash 本任务已发生 Provider/模型失败或正在冷却则停止恢复。不横跳到 V4-Pro 或另一个专家。
+3. **专家看门狗**（`routing` 可调）：首进度 `12s`、流空闲 `15s`、单次总时长 `60s`、疑似工具循环超过 `12` 步。触发即取消该次尝试、选择可用的 DeepSeek Flash、待 Agent idle 后自动续跑。
+4. **已发生 Provider 失败的路线不重试**；专家把任务交回 Flash 是刻意回退，不是循环。总恢复次数有上限 `maxRecoveriesPerTask`。
 5. **会话本地错误透传**：`IMAGE_OFFLOAD_REQUIRED`、`CONTEXT_WINDOW_EXCEEDED`、`CONTENT_REFUSED`、取消、重放/压缩状态错误交给 DSH 内置恢复，不计入模型健康冷却。
 6. **`@ds` 是硬锁定**：整段对话固定账号模型，保留现有 effort，不切模型、不消费偏好 token、不因错误扩散到专家。热重载/重启后可从历史用户消息重建。
 7. **GUI 执行不中途升专家点屏**；只有纯规划/异常分析可请配置的 GUI 专家。GUI 默认最多 `24` 个工具返回步，反馈可收紧到 `16/12/8`。

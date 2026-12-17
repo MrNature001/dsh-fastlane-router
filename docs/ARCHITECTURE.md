@@ -18,7 +18,7 @@ DSH Fastlane Router is a single Host bundle with three plain ES modules:
 2. The classifier determines one of nine slots (or `simple_default`), a difficulty, whether the user asked for final review, and for GUI whether the turn is execution or planning/analysis.
 3. `@ds` detection is sticky for the whole conversation. It is also rebuilt from prior real user messages after a hot reload or restart. An already pinned account selection is preserved without calling `model.select()`.
 4. For automatic turns, `FeedbackStore.beginTask()` reads the compact preference state from `USER_PREFERENCES.md`. Applicable one-shot tokens are recorded as consumed. Pinned turns never consume them.
-5. A route is chosen from `primary` (fast), `backup`, and optional `premium`. The default is fast. Experts are considered for configured difficult levels, explicit final review, quality-assist tokens, or rescue after DeepSeek failure.
+5. A route is chosen from `primary` (DeepSeek Flash), optional `backup` (shipped as `null`), and optional `premium`. DeepSeek Flash is the default and the only automatic DeepSeek target. Experts are considered for configured difficult levels, explicit final review, quality-assist tokens, or rescue after Flash failure.
 6. The route is applied with `agent.model.select({provider, model, reasoningEffort})`.
 
 ## Capability-aware effort
@@ -44,15 +44,15 @@ Capability probes are never permanently negative. The router refreshes on `llm/a
 
 | Event | Handling |
 |---|---|
-| Provider/model health error on DeepSeek fast | Record if health-class code; try backup then allowed expert. |
-| Provider/model health error on expert | Record; immediately try DeepSeek fast, then backup. |
+| Provider/model health error on DeepSeek Flash | Record if health-class code; if the slot/mode allows an expert and Flash is not cooling, escalate directly. No V4-Pro fallback. |
+| Provider/model health error on expert | Record; immediately return to DeepSeek Flash if Flash has not itself failed at provider level or gone into cooldown; otherwise stop. |
 | Tool error on expert | Immediately return to DeepSeek; an expert never promotes sideways to another expert. |
-| Tool error on DeepSeek fast | If slot allows expert review, try premium; otherwise try account backup. |
+| Tool error on DeepSeek Flash | If slot allows expert review, try premium; otherwise keep Flash (no V4-Pro and no expert escalation for GUI execution). |
 | Expert first-progress / idle-stream / total-duration timeout | Watchdog cancels the attempt, selects DeepSeek, and schedules auto-continuation once idle. |
 | Expert exceeds `premiumMaxToolSteps` | Same as timeout with code `ROUTER_PREMIUM_TOOL_LOOP`. |
 | `IMAGE_OFFLOAD_REQUIRED`, context overflow, refusal, abort, replay/compaction state | Pass through to `next()`; no route change, no health strike. |
 
-Routes already attempted are tracked by `provider/model` within the task. Recovery is bounded by `maxRecoveriesPerTask`. Continuation uses an `auto-router` source follow-up so it is not misclassified as a new user task; a genuine new user message invalidates pending retry timers.
+Routes already attempted are tracked by `provider/model` within the task. Provider-failed routes are not retried; returning from a premium attempt to Flash after a tool-error handoff is an intentional rollback. Recovery is bounded by `maxRecoveriesPerTask`. Continuation uses an `auto-router` source follow-up so it is not misclassified as a new user task; a genuine new user message invalidates pending retry timers.
 
 ## GUI guardrails
 

@@ -17,11 +17,7 @@
       "model": "deepseek-flash",
       "label": "DeepSeek-V4.1-Flash 1214"
     },
-    "backup": {
-      "provider": "deepseek-account",
-      "model": "deepseek-v4-pro",
-      "label": "DeepSeek-V4-Pro"
-    },
+    "backup": null,
     "premium": null,
     "effort": {
       "fast": {
@@ -29,11 +25,7 @@
         "hard": "max",
         "extreme": "max"
       },
-      "backup": {
-        "normal": "low",
-        "hard": "max",
-        "extreme": "max"
-      },
+      "backup": null,
       "premium": null
     },
     "premiumAt": [],
@@ -47,11 +39,7 @@
         "model": "deepseek-flash",
         "label": "DeepSeek-V4.1-Flash 1214"
       },
-      "backup": {
-        "provider": "deepseek-account",
-        "model": "deepseek-v4-pro",
-        "label": "DeepSeek-V4-Pro"
-      },
+      "backup": null,
       "premium": {
         "provider": "example-backend",
         "model": "example-backend-pro",
@@ -63,11 +51,7 @@
           "hard": "max",
           "extreme": "max"
         },
-        "backup": {
-          "normal": "low",
-          "hard": "max",
-          "extreme": "max"
-        },
+        "backup": null,
         "premium": {
           "normal": "low",
           "hard": "medium",
@@ -87,11 +71,7 @@
         "model": "deepseek-flash",
         "label": "DeepSeek-V4.1-Flash 1214"
       },
-      "backup": {
-        "provider": "deepseek-account",
-        "model": "deepseek-v4-pro",
-        "label": "DeepSeek-V4-Pro"
-      },
+      "backup": null,
       "premium": {
         "provider": "example-frontend",
         "model": "example-fast-expert",
@@ -103,11 +83,7 @@
           "hard": "max",
           "extreme": "max"
         },
-        "backup": {
-          "normal": "low",
-          "hard": "max",
-          "extreme": "max"
-        },
+        "backup": null,
         "premium": {
           "normal": "medium",
           "hard": "medium",
@@ -127,11 +103,7 @@
         "model": "deepseek-flash",
         "label": "DeepSeek-V4.1-Flash 1214"
       },
-      "backup": {
-        "provider": "deepseek-account",
-        "model": "deepseek-v4-pro",
-        "label": "DeepSeek-V4-Pro"
-      },
+      "backup": null,
       "premium": {
         "provider": "example-creative",
         "model": "example-creative-pro",
@@ -143,11 +115,7 @@
           "hard": "max",
           "extreme": "max"
         },
-        "backup": {
-          "normal": "low",
-          "hard": "max",
-          "extreme": "max"
-        },
+        "backup": null,
         "premium": {
           "normal": "medium",
           "hard": "medium",
@@ -167,11 +135,7 @@
         "model": "deepseek-flash",
         "label": "DeepSeek-V4.1-Flash 1214"
       },
-      "backup": {
-        "provider": "deepseek-account",
-        "model": "deepseek-v4-pro",
-        "label": "DeepSeek-V4-Pro"
-      },
+      "backup": null,
       "premium": {
         "provider": "example-math",
         "model": "example-reasoning-pro",
@@ -183,11 +147,7 @@
           "hard": "max",
           "extreme": "max"
         },
-        "backup": {
-          "normal": "low",
-          "hard": "max",
-          "extreme": "max"
-        },
+        "backup": null,
         "premium": {
           "normal": "medium",
           "hard": "high",
@@ -207,11 +167,7 @@
         "model": "deepseek-flash",
         "label": "DeepSeek-V4.1-Flash 1214"
       },
-      "backup": {
-        "provider": "deepseek-account",
-        "model": "deepseek-v4-pro",
-        "label": "DeepSeek-V4-Pro"
-      },
+      "backup": null,
       "premium": {
         "provider": "example-knowledge",
         "model": "example-reasoning-pro",
@@ -223,11 +179,7 @@
           "hard": "max",
           "extreme": "max"
         },
-        "backup": {
-          "normal": "low",
-          "hard": "max",
-          "extreme": "max"
-        },
+        "backup": null,
         "premium": {
           "normal": "low",
           "hard": "medium",
@@ -247,11 +199,7 @@
         "model": "deepseek-flash",
         "label": "DeepSeek-V4.1-Flash 1214"
       },
-      "backup": {
-        "provider": "deepseek-account",
-        "model": "deepseek-v4-pro",
-        "label": "DeepSeek-V4-Pro"
-      },
+      "backup": null,
       "premium": {
         "provider": "example-gui",
         "model": "example-reasoning-pro",
@@ -263,11 +211,7 @@
           "hard": "max",
           "extreme": "max"
         },
-        "backup": {
-          "normal": "low",
-          "hard": "max",
-          "extreme": "max"
-        },
+        "backup": null,
         "premium": {
           "normal": "medium",
           "hard": "high",
@@ -290,11 +234,7 @@
         "model": "deepseek-flash",
         "label": "DeepSeek-V4.1-Flash 1214"
       },
-      "backup": {
-        "provider": "deepseek-account",
-        "model": "deepseek-v4-pro",
-        "label": "DeepSeek-V4-Pro"
-      },
+      "backup": null,
       "premium": {
         "provider": "example-frontend",
         "model": "example-fast-expert",
@@ -306,11 +246,7 @@
           "hard": "max",
           "extreme": "max"
         },
-        "backup": {
-          "normal": "low",
-          "hard": "max",
-          "extreme": "max"
-        },
+        "backup": null,
         "premium": {
           "normal": "medium",
           "hard": "high",
@@ -330,11 +266,7 @@
         "model": "deepseek-flash",
         "label": "DeepSeek-V4.1-Flash 1214"
       },
-      "backup": {
-        "provider": "deepseek-account",
-        "model": "deepseek-v4-pro",
-        "label": "DeepSeek-V4-Pro"
-      },
+      "backup": null,
       "premium": {
         "provider": "example-docs",
         "model": "example-reasoning-pro",
@@ -346,11 +278,7 @@
           "hard": "max",
           "extreme": "max"
         },
-        "backup": {
-          "normal": "low",
-          "hard": "max",
-          "extreme": "max"
-        },
+        "backup": null,
         "premium": {
           "normal": "low",
           "hard": "medium",
@@ -370,11 +298,7 @@
         "model": "deepseek-flash",
         "label": "DeepSeek-V4.1-Flash 1214"
       },
-      "backup": {
-        "provider": "deepseek-account",
-        "model": "deepseek-v4-pro",
-        "label": "DeepSeek-V4-Pro"
-      },
+      "backup": null,
       "premium": {
         "provider": "example-vision",
         "model": "example-reasoning-pro",
@@ -386,11 +310,7 @@
           "hard": "max",
           "extreme": "max"
         },
-        "backup": {
-          "normal": "low",
-          "hard": "max",
-          "extreme": "max"
-        },
+        "backup": null,
         "premium": {
           "normal": "low",
           "hard": "medium",

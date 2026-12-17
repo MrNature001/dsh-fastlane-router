@@ -57,17 +57,18 @@ async function setup(mutator = null, idFactory = null) {
 }
 
 test('central v2 mapping has ordinary fast path + nine decoupled slots; runtime code carries no concrete model IDs', () => {
-  assert.equal(VERSION, '1.0.0');
+  assert.equal(VERSION, '1.0.1');
   assert.deepEqual(Object.keys(actual.roles), ['code_backend_strong', 'frontend_ui', 'creative_chinese', 'math_reasoning', 'knowledge_pro', 'gui_automation', 'terminal_devops', 'docs_long_context', 'multimodal_screen']);
-  assert.equal(actual.ordinary.primary.provider, 'deepseek-account'); assert.equal(actual.ordinary.primary.model, 'deepseek-flash'); assert.equal(actual.ordinary.primary.label, 'DeepSeek-V4.1-Flash 1214'); assert.equal(actual.ordinary.backup.model, 'deepseek-v4-pro');
+  assert.equal(actual.ordinary.primary.provider, 'deepseek-account'); assert.equal(actual.ordinary.primary.model, 'deepseek-flash'); assert.equal(actual.ordinary.primary.label, 'DeepSeek-V4.1-Flash 1214'); assert.equal(actual.ordinary.backup, null); assert.equal(actual.ordinary.effort.backup, null);
   for (const [name, role] of Object.entries(actual.roles)) {
-    assert.equal(role.primary.provider, 'deepseek-account', name); assert.equal(role.primary.model, 'deepseek-flash', name); assert.equal(role.backup.model, 'deepseek-v4-pro', name); assert.notEqual(role.premium.provider, 'deepseek-account', name);
+    assert.equal(role.primary.provider, 'deepseek-account', name); assert.equal(role.primary.model, 'deepseek-flash', name); assert.equal(role.backup, null, name); assert.equal(role.effort.backup, null, name); assert.notEqual(role.premium.provider, 'deepseek-account', name);
     for (const e of Object.values(role.effort.premium)) assert.ok(['low', 'medium', 'high'].includes(e), `${name} premium ${e}`);
   }
   assert.equal(actual.roles.code_backend_strong.premium.model, 'example-backend-pro'); assert.equal(actual.roles.frontend_ui.premium.model, 'example-fast-expert'); assert.equal(actual.roles.creative_chinese.premium.model, 'example-creative-pro'); assert.equal(actual.roles.terminal_devops.premium.model, 'example-fast-expert');
   for (const slot of ['math_reasoning', 'knowledge_pro', 'gui_automation', 'docs_long_context', 'multimodal_screen']) assert.equal(actual.roles[slot].premium.model, 'example-reasoning-pro');
   const runtime = ['index.js', 'classifier.js', 'feedback.js'].map(f => fs.readFileSync(path.join(PKG, f), 'utf8')).join('\n');
   for (const id of ['deepseek-flash', 'deepseek-v4-pro', 'example-backend-pro', 'example-fast-expert', 'example-creative-pro', 'example-math']) assert.equal(runtime.includes(id), false, `runtime must not hardcode ${id}`);
+  assert.equal(actualRaw.includes('deepseek-v4-pro'), false, 'V4-Pro must not be an automatic fallback target');
 });
 
 test('local classifier covers nine slots, ordinary default, final review and GUI execution/analysis modes', () => {
@@ -120,7 +121,7 @@ test('real mapping routes nine slots to DS fast or the designated premium only w
     assert.deepEqual(last(c), { provider: 'example-frontend', model: 'example-fast-expert', reasoningEffort: 'high' });
     // 2026-12-17 user preference: DeepSeek is cheap; a possibly-hard task staying on DS may use max directly.
     assert.equal(actual.effortPolicy.maxFastEffort, 'max');
-    for (const role of [actual.ordinary, ...Object.values(actual.roles)]) { assert.equal(role.effort.fast.hard, 'max'); assert.equal(role.effort.fast.extreme, 'max'); assert.equal(role.effort.backup.hard, 'max'); assert.equal(role.effort.backup.extreme, 'max'); }
+    for (const role of [actual.ordinary, ...Object.values(actual.roles)]) { assert.equal(role.effort.fast.hard, 'max'); assert.equal(role.effort.fast.extreme, 'max'); assert.equal(role.effort.backup, null); }
     const d = new FakeAgent('d', ctx);
     ctx.emit('agent/inbox/inserted', { agent: d, message: user('请操作桌面上的浏览器完成一个可能较难的复杂自动化流程：用鼠标点击多个设置并截图确认。') });
     const sd = control.status().states.find(s => s.agentId === d.id); assert.equal(sd.taskType, 'gui_automation'); assert.equal(sd.guiMode, 'execution'); assert.equal(sd.difficulty, 'hard'); assert.deepEqual(last(d), { provider: 'deepseek-account', model: 'deepseek-flash', reasoningEffort: 'max' });
@@ -130,7 +131,7 @@ test('real mapping routes nine slots to DS fast or the designated premium only w
   } finally { ctx.dispose(); }
 });
 
-test('DeepSeek provider failure escalates to account V4-Pro, then to premium; premium error returns immediately to DeepSeek and auto-continues', async () => {
+test('DeepSeek Flash failure never switches to V4-Pro: escalate directly to allowed expert, or stop; premium error returns to Flash and auto-continues', async () => {
   const { ctx, control } = await setup(); try {
     const a = new FakeAgent('agent-fallback', ctx);
     ctx.emit('agent/inbox/inserted', { agent: a, message: user('请用 React 和 Tailwind 做一个响应式落地页。') });
@@ -138,24 +139,26 @@ test('DeepSeek provider failure escalates to account V4-Pro, then to premium; pr
     a.setStatus('running');
     let downstream = 0; const noBuiltin = async () => { downstream += 1; return undefined; };
     await ctx.waterfall('agent/request-error', { agent: a, provider: 'deepseek-account', failure: { code: 'TRANSPORT' } }, noBuiltin);
-    assert.deepEqual(last(a), { provider: 'deepseek-account', model: 'deepseek-v4-pro', reasoningEffort: 'low' });
-    a.setStatus('idle'); await wait(30); assert.equal(a.followups.length, 1);
-    a.setStatus('running');
-    await ctx.waterfall('agent/request-error', { agent: a, provider: 'deepseek-account', failure: { code: 'TIMEOUT' } }, noBuiltin);
     assert.deepEqual(last(a), { provider: 'example-frontend', model: 'example-fast-expert', reasoningEffort: 'medium' });
-    a.setStatus('idle'); await wait(30); assert.equal(a.followups.length, 2); assert.equal(downstream, 0);
-    // Premium failure now tries the unvisited account routes; primary was tried, backup was tried, so bounded recovery stops rather than ping-ponging.
+    assert.equal(a.selections.some(s => s.model === 'deepseek-v4-pro'), false);
+    a.setStatus('idle'); await wait(30); assert.equal(a.followups.length, 1); assert.equal(downstream, 0);
+    // Flash already failed at provider level in this task, so a later expert
+    // error must not bounce back to the failed Flash or sideways to V4-Pro.
     a.setStatus('running');
     const r = await ctx.waterfall('agent/request-error', { agent: a, provider: 'example-frontend', failure: { code: 'QUOTA' } }, noBuiltin);
-    assert.equal(r, undefined); assert.equal(a.followups.length, 2, 'no available unused route: bounded stop');
+    assert.equal(r, undefined); assert.equal(a.followups.length, 1, 'no available recovery route: bounded stop');
     let state = control.status().states.find(s => s.agentId === a.id); assert.equal(state.currentTier, 'premium'); assert.ok(state.attempts <= actual.routing.maxRecoveriesPerTask);
-
-    // Fresh premium-first backend task: provider error must immediately choose DeepSeek primary, not another premium.
+    // Fresh premium-first backend task: provider error returns immediately to Flash max, not V4-Pro or another premium.
     const b = new FakeAgent('agent-premium-error', ctx); ctx.emit('agent/inbox/inserted', { agent: b, message: user('请设计一个高并发分布式后端系统架构，并分析缓存一致性。') });
     assert.equal(last(b).provider, 'example-backend'); b.setStatus('running');
     await ctx.waterfall('agent/request-error', { agent: b, provider: 'example-backend', failure: { code: 'QUOTA' } }, noBuiltin);
     assert.deepEqual(last(b), { provider: 'deepseek-account', model: 'deepseek-flash', reasoningEffort: 'max' });
     b.setStatus('idle'); await wait(30); state = control.status().states.find(s => s.agentId === b.id); assert.equal(state.currentTier, 'fast'); assert.equal(b.followups.length, 1); assert.match(b.followups[0].content[0].text, /QUOTA/); assert.equal(b.followups[0].source.kind, 'auto-router');
+    // Ordinary/default slot has no expert and no V4-Pro backup: after another
+    // real Flash failure the error surfaces rather than selecting V4-Pro.
+    const simple = new FakeAgent('agent-simple-fail', ctx); simple.setStatus('running'); ctx.emit('agent/inbox/inserted', { agent: simple, message: user('你好。') });
+    const ordinarySelections = simple.selections.length; await ctx.waterfall('agent/request-error', { agent: simple, provider: 'deepseek-account', failure: { code: 'TIMEOUT' } }, noBuiltin);
+    assert.equal(simple.selections.length, ordinarySelections); assert.equal(simple.selections.some(s => s.model === 'deepseek-v4-pro'), false); assert.equal(simple.followups.length, 0);
   } finally { ctx.dispose(); }
 });
 
@@ -173,7 +176,7 @@ test('non-DeepSeek slow/stalled watchdog aborts and immediately falls back to De
     assert.equal(last(b).provider, 'deepseek-account'); b.setStatus('running');
     ctx.emit('session/event', { id: b.id }, { type: 'tool/result', data: { turn: 1, step: 1, message: { isError: true } } });
     await wait(20);
-    assert.equal(last(b).provider, 'deepseek-account'); assert.equal(last(b).model, 'deepseek-v4-pro'); assert.notEqual(last(b).provider, 'example-gui');
+    assert.equal(last(b).provider, 'deepseek-account'); assert.equal(last(b).model, 'deepseek-flash'); assert.equal(last(b).reasoningEffort, 'low'); assert.notEqual(last(b).provider, 'example-gui'); assert.equal(last(b).model === 'deepseek-v4-pro', false);
     const c = new FakeAgent('agent-premium-tool', ctx); ctx.emit('agent/inbox/inserted', { agent: c, message: user('请设计一个高并发分布式后端系统架构，并分析缓存一致性。') }); assert.equal(last(c).provider, 'example-backend');
     ctx.emit('session/event', { id: c.id }, { type: 'tool/result', data: { turn: 1, step: 1, message: { isError: true } } }); await wait(20);
     assert.equal(last(c).provider, 'deepseek-account'); assert.equal(control.status().states.find(s => s.agentId === c.id).currentTier, 'fast');

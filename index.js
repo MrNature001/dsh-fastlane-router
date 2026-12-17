@@ -7,7 +7,7 @@ import { FeedbackStore, guidanceFor, parseFeedbackCommand, FEEDBACK_TAGS, DEFAUL
 
 export const name = 'dsh-fastlane-router';
 export const inject = ['llm', 'commands'];
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 export const EFFORT_ORDER = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 const DIFFICULTIES = ['normal', 'hard', 'extreme'];
 const TIERS = ['fast', 'backup', 'premium'];
@@ -48,9 +48,9 @@ function boundedInt(value, fallback, min, max, where) {
   if (!Number.isInteger(value) || value < min || value > max) throw new Error(`dsh-fastlane-router: ${where} must be an integer in [${min}, ${max}]`);
   return value;
 }
-function targetOf(value, where, { premium = false, accountProvider } = {}) {
+function targetOf(value, where, { premium = false, accountProvider, nullable = false } = {}) {
   if (value === null) {
-    if (premium) return null;
+    if (premium || nullable) return null;
     throw new Error(`dsh-fastlane-router: ${where} must be a target`);
   }
   if (!value || typeof value !== 'object') throw new Error(`dsh-fastlane-router: ${where} must be an object`);
@@ -62,13 +62,13 @@ function targetOf(value, where, { premium = false, accountProvider } = {}) {
 function validateRole(raw, where, accountProvider, maxPremiumEffort) {
   if (!raw || typeof raw !== 'object') throw new Error(`dsh-fastlane-router: ${where} must be an object`);
   const primary = targetOf(raw.primary, `${where}.primary`, { accountProvider });
-  const backup = targetOf(raw.backup, `${where}.backup`, { accountProvider });
-  if (primary.provider !== accountProvider || backup.provider !== accountProvider) throw new Error(`dsh-fastlane-router: ${where} primary/backup must stay on the account DeepSeek provider`);
+  const backup = targetOf(raw.backup ?? null, `${where}.backup`, { accountProvider, nullable: true });
+  if (primary.provider !== accountProvider || (backup !== null && backup.provider !== accountProvider)) throw new Error(`dsh-fastlane-router: ${where} primary/backup must stay on the account DeepSeek provider`);
   const premium = targetOf(raw.premium ?? null, `${where}.premium`, { premium: true, accountProvider });
   const labels = raw.label ? requireString(raw.label, `${where}.label`) : where;
   const effort = {};
   for (const tier of TIERS) {
-    if (tier === 'premium' && premium === null) { effort[tier] = null; continue; }
+    if ((tier === 'premium' && premium === null) || (tier === 'backup' && backup === null)) { effort[tier] = null; continue; }
     const matrix = raw.effort?.[tier];
     if (!matrix || typeof matrix !== 'object') throw new Error(`dsh-fastlane-router: ${where}.effort.${tier} required`);
     effort[tier] = {};
@@ -133,7 +133,7 @@ export function validateConfig(raw) {
   if (typeof routing.autoRetry !== 'boolean' || typeof routing.escalateOnToolError !== 'boolean') throw new Error('routing flags must be boolean');
   if (routing.gui.persistentStepsMaxSteps > routing.gui.stepsFeedbackMaxSteps || routing.gui.minMaxSteps > routing.gui.baseMaxSteps) throw new Error('routing.gui limits inconsistent');
   for (const [id, role] of Object.entries(roles)) {
-    for (const t of ['primary', 'backup']) if (role[t].provider !== routing.accountProvider) throw new Error(`${id}.${t} provider invalid`);
+    for (const t of ['primary', 'backup']) if (role[t] !== null && role[t].provider !== routing.accountProvider) throw new Error(`${id}.${t} provider invalid`);
     if (role.premium && role.premium.provider === routing.accountProvider) throw new Error(`${id}.premium must be non-account`);
   }
   const feedbackRaw = raw.feedback ?? {};
@@ -396,7 +396,9 @@ export async function apply(ctx, pluginConfig = {}) {
     const roleDef = requireRole(currentConfig, state.taskType);
     let order;
     const cur = state.currentTier;
-    if (cur === 'premium' || reason === 'premium_error' || reason === 'premium_slow' || reason === 'premium_tool_error') order = ['fast', 'backup'];
+    // DeepSeek Flash is the only automatic DeepSeek destination. A slow,
+    // stalled or failing expert returns to Flash, never to V4-Pro.
+    if (cur === 'premium' || reason === 'premium_error' || reason === 'premium_slow' || reason === 'premium_tool_error') order = ['fast'];
     else if (reason === 'tool_error') {
       order = [];
       if (cur === 'fast' && roleDef.allowPremiumOnToolError && premiumAllowedForRescue(state.taskType, roleDef, state)) order.push('premium');
@@ -405,13 +407,18 @@ export async function apply(ctx, pluginConfig = {}) {
     } else {
       if (cur === 'fast') order = ['backup', 'premium'];
       else if (cur === 'backup') order = ['premium'];
-      else order = ['fast', 'backup'];
+      else order = ['fast'];
     }
     for (const tier of order) {
       if (tier === 'premium' && !premiumAllowedForRescue(state.taskType, roleDef, state)) continue;
       const route = buildRoute(state.taskType, tier, state.difficulty, state.preference);
       if (!route) continue;
-      if (state.triedKeys.has(route.key) || cooling(route.key) || state.failedModels.has(route.key)) continue;
+      // Returning to Flash after an expert was too slow/tool-errored is a
+      // deliberate rollback; Flash may already be in triedKeys only because it
+      // handed the same task to the expert. It is still blocked if Flash itself
+      // had a provider/model failure or is cooling.
+      const rollbackToFast = tier === 'fast' && cur === 'premium';
+      if ((!rollbackToFast && state.triedKeys.has(route.key)) || cooling(route.key) || state.failedModels.has(route.key)) continue;
       return route;
     }
     return null;
@@ -429,7 +436,7 @@ export async function apply(ctx, pluginConfig = {}) {
     const previous = state.route;
     try { agent.model.select(selectionOf(route)); }
     catch (error) { appendLog('selection_failed', { agentId: agent.id, route: routeSummary(route), error: String(String(error?.message || error)).slice(0, 240) }); return { ok: false, previous, route }; }
-    state.route = route; state.currentTier = route.tier; state.currentRole = route.role; state.attempts += 1; state.difficulty = targetDifficulty; state.triedKeys.add(route.key); state.failedModels.add(previous.key);
+    state.route = route; state.currentTier = route.tier; state.currentRole = route.role; state.attempts += 1; state.difficulty = targetDifficulty; state.triedKeys.add(route.key);
     if (route.tier === 'premium') state.premiumToolResults = 0;
     state.routeTrail.push({ ...routeSummary(route), at: new Date().toISOString(), reason: options.reason, code: options.code ?? null });
     const eventName = options.reason === 'tool_error' ? 'tool_error_escalated' : options.reason === 'premium_tool_error' ? 'premium_tool_error_to_fast' : options.reason === 'premium_slow' ? 'premium_slow_to_fast' : options.reason === 'premium_error' ? 'premium_error_to_fast' : 'model_failure_failover';
@@ -491,7 +498,7 @@ export async function apply(ctx, pluginConfig = {}) {
     if (pinned) {
       const roleDef = cfg.ordinary;
       let current; try { current = typeof agent.model?.current === 'function' ? agent.model.current() : undefined; } catch {}
-      const accountModels = [roleDef.primary, roleDef.backup];
+      const accountModels = [roleDef.primary];
       const already = current?.provider === cfg.routing.accountProvider && accountModels.some(t => t.model === current.model);
       const target = already ? current : roleDef.primary;
       let route = already

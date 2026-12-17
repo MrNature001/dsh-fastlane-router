@@ -164,6 +164,13 @@ export function guidanceFor(state, slot) {
 function applyFeedback(state, event, settings, activeCount) {
   state.totalFeedback = (state.totalFeedback || 0) + 1;
   state.feedbackSinceCompact = (state.feedbackSinceCompact || 0) + 1;
+  // Feedback recorded without a task snapshot is still evidence, but it has
+  // no capability slot to tune. Never create a phantom "null" slot.
+  if (typeof event.taskType !== 'string' || event.taskType.length === 0) {
+    state.activeFeedback = activeCount;
+    state.updatedAt = event.ts;
+    return;
+  }
   const s = ensureSlot(state, event.taskType);
   const t = Date.parse(event.ts);
   const prior = Date.parse(s.lastFeedbackAt || '') || 0;
@@ -271,7 +278,7 @@ export class FeedbackStore {
       `更新：${stamp}；原始反馈有效 ${state.activeFeedback ?? 0} 条；距上次全量归纳 ${state.feedbackSinceCompact ?? 0}/${this.settings.compactEvery} 条；ISO 周 ${state.weekKey}。`,
       '',
       '## 长期规则（只写结论）',
-      '- 默认先走 DeepSeek-V4.1-Flash 1214；DeepSeek 不贵，任务判定为较难/复杂（hard/extreme）或明确提示可能较难时，DeepSeek Fast 与账号备选可直接用 max；非 DeepSeek 仍不先用、不默认设 xhigh/max，只在复杂、关键终审或 DeepSeek 失败时升级。',
+      '- 默认且唯一自动使用的 DeepSeek 模型是当前快路径映射的 Flash；不再自动切到其他 DeepSeek 账号模型。DeepSeek 不贵，任务判定为较难/复杂（hard/extreme）或明确提示可能较难时可直接用 max；非 DeepSeek 仍不先用、不默认设 xhigh/max，只在复杂、关键终审或 DeepSeek 失败时升级。',
       '- “太慢/太贵”一次：该槽位下个自动任务优先 DeepSeek 并降一档；连续 2 次：该槽位进入省流模式，暂不主动升专家，直到“很满意”或撤销原反馈。',
       '- “质量不行/逻辑不行/跑偏”：下个同类任务升一档并优先强模型严谨复核；连续 2 次只生成提案，须 `/fb 确认 <提案编号>` 才成为长期默认。',
       '- “步骤太绕/死循环”：下个任务先计划并限制步数；同类再次出现则先计划、收紧步数成为该槽位长期约束。',
