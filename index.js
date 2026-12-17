@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { classifyTask, scoreDifficulty, bumpDifficulty, detectPinnedRole, ROLE_LABELS } from './classifier.js';
 import { FeedbackStore, guidanceFor, parseFeedbackCommand, FEEDBACK_TAGS, DEFAULT_FEEDBACK_SETTINGS } from './feedback.js';
 
 export const name = 'dsh-fastlane-router';
 export const inject = ['llm', 'commands'];
-export const VERSION = '1.0.1';
+export const VERSION = '1.0.2';
 export const EFFORT_ORDER = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
 const DIFFICULTIES = ['normal', 'hard', 'extreme'];
 const TIERS = ['fast', 'backup', 'premium'];
@@ -138,7 +139,7 @@ export function validateConfig(raw) {
   }
   const feedbackRaw = raw.feedback ?? {};
   const feedback = Object.freeze({
-    directory: requireString(feedbackRaw.directory ?? '$DSH_HOME/storages/dsh-fastlane-router/feedback', 'feedback.directory'),
+    directory: requireString(feedbackRaw.directory ?? '../auto-router-feedback', 'feedback.directory'),
     compactEvery: boundedInt(feedbackRaw.compactEvery, DEFAULT_FEEDBACK_SETTINGS.compactEvery, 1, 10000, 'feedback.compactEvery'),
     repeatThreshold: boundedInt(feedbackRaw.repeatThreshold, 2, 1, 10, 'feedback.repeatThreshold'),
     streakMaxAgeDays: boundedInt(feedbackRaw.streakMaxAgeDays, 14, 1, 365, 'feedback.streakMaxAgeDays'),
@@ -549,7 +550,12 @@ export async function apply(ctx, pluginConfig = {}) {
       const from = outcome.previous; const to = outcome.route; const code = typeof failure?.code === 'string' ? failure.code : `HTTP_${String(failure?.status ?? 'unknown')}`;
       const text = `[自动模型路由] 模型 ${from.provider}/${from.model}（${from.tier ?? 'model'}）发生 ${code}，已快速回退到 ${to.tier} → ${to.provider}/${to.model}${to.effortApplied ? `（${to.effortApplied}）` : ''}。请基于当前对话继续完成原始任务；不要重复已经成功的操作。`;
       const summary = `auto-router: ${from.provider}/${from.model} → ${to.provider}/${to.model} after ${code}`;
-      try { agent.followup({ content: [{ type: 'text', text }], source: { kind: 'auto-router', form: 'notice', summary } }); appendLog('auto_retry_enqueued', { agentId: agent.id, generation, attempt: state.attempts, failureCode: code, from: routeSummary(from), to: routeSummary(to) }); }
+      // DSH's inbox accepts raw input, but a continuation is stored as a real
+      // user/message. It MUST carry id + role, otherwise the durable event
+      // lacks `role` and the next provider request is rejected (HTTP 422
+      // "messages[...]: missing field `role`"). Work-mode's /daily-todo uses
+      // the same complete shape.
+      try { agent.followup(Object.freeze({ id: randomUUID(), role: 'user', content: Object.freeze([Object.freeze({ type: 'text', text })]), source: Object.freeze({ kind: 'auto-router', form: 'notice', summary }) })); appendLog('auto_retry_enqueued', { agentId: agent.id, generation, attempt: state.attempts, failureCode: code, from: routeSummary(from), to: routeSummary(to) }); }
       catch (error) { state.pendingRetry = false; appendLog('auto_retry_enqueue_failed', { agentId: agent.id, generation, error: String(error?.message || error) }); }
     };
     state.timer = setTimeout(tick, cfg.routing.retryDelayMs); timers.add(state.timer);

@@ -3,6 +3,15 @@
 All notable changes to DSH Fastlane Router are documented here.
 The format follows Keep a Changelog and the project uses Semantic Versioning.
 
+## [1.0.2] - 2026-12-17
+
+### Fixed
+
+- **Auto-continuation messages are now complete DSH user messages.** After an expert timeout/error, the router's automatic follow-up now includes a UUID `id` and `role: "user"` (plus frozen content/source), matching the documented /daily-todo command pattern. Previously the raw input lacked these fields; DSH persisted a malformed `user/message`, and the next DeepSeek request failed with HTTP 422 `INVALID_REQUEST: messages[...] missing field role`.
+- Added regression assertions that every automatic continuation carries a valid UUID, role, source kind/form and frozen text content.
+
+> Affected conversations created with v1.0.0 or v1.0.1 may still contain the malformed historical message. Start a fresh conversation after upgrading; the persisted old log is not rewritten automatically.
+
 ## [1.0.1] - 2026-12-17
 
 ### Changed
@@ -61,5 +70,6 @@ engine and its privacy-sanitized configuration.
 - Shipped non-DeepSeek mappings are clearly marked example placeholders and
   must be bound to the adopter's own DSH provider catalog.
 
+[1.0.2]: https://github.com/MrNature001/dsh-fastlane-router/releases/tag/v1.0.2
 [1.0.1]: https://github.com/MrNature001/dsh-fastlane-router/releases/tag/v1.0.1
 [1.0.0]: https://github.com/MrNature001/dsh-fastlane-router/releases/tag/v1.0.0

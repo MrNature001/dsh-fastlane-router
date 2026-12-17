@@ -45,6 +45,14 @@ class FakeAgent {
 const user = (text, extra = {}) => ({ source: { kind: 'user' }, content: [{ type: 'text', text }], ...extra });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const last = a => a.selections.at(-1);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function assertCompleteContinuation(agent) {
+  const f = agent.followups[0];
+  assert.equal(f.role, 'user', 'auto continuation is a real user message with role');
+  assert.match(f.id, UUID_RE, 'auto continuation needs a UUID id for the durable inbox event');
+  assert.equal(f.source.kind, 'auto-router'); assert.equal(f.source.form, 'notice'); assert.equal(f.content[0].type, 'text');
+  assert.equal(Object.isFrozen(f), true);
+}
 
 async function setup(mutator = null, idFactory = null) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-router-v2-'));
@@ -57,7 +65,7 @@ async function setup(mutator = null, idFactory = null) {
 }
 
 test('central v2 mapping has ordinary fast path + nine decoupled slots; runtime code carries no concrete model IDs', () => {
-  assert.equal(VERSION, '1.0.1');
+  assert.equal(VERSION, '1.0.2');
   assert.deepEqual(Object.keys(actual.roles), ['code_backend_strong', 'frontend_ui', 'creative_chinese', 'math_reasoning', 'knowledge_pro', 'gui_automation', 'terminal_devops', 'docs_long_context', 'multimodal_screen']);
   assert.equal(actual.ordinary.primary.provider, 'deepseek-account'); assert.equal(actual.ordinary.primary.model, 'deepseek-flash'); assert.equal(actual.ordinary.primary.label, 'DeepSeek-V4.1-Flash 1214'); assert.equal(actual.ordinary.backup, null); assert.equal(actual.ordinary.effort.backup, null);
   for (const [name, role] of Object.entries(actual.roles)) {
@@ -142,6 +150,7 @@ test('DeepSeek Flash failure never switches to V4-Pro: escalate directly to allo
     assert.deepEqual(last(a), { provider: 'example-frontend', model: 'example-fast-expert', reasoningEffort: 'medium' });
     assert.equal(a.selections.some(s => s.model === 'deepseek-v4-pro'), false);
     a.setStatus('idle'); await wait(30); assert.equal(a.followups.length, 1); assert.equal(downstream, 0);
+    assertCompleteContinuation(a);
     // Flash already failed at provider level in this task, so a later expert
     // error must not bounce back to the failed Flash or sideways to V4-Pro.
     a.setStatus('running');
@@ -154,6 +163,7 @@ test('DeepSeek Flash failure never switches to V4-Pro: escalate directly to allo
     await ctx.waterfall('agent/request-error', { agent: b, provider: 'example-backend', failure: { code: 'QUOTA' } }, noBuiltin);
     assert.deepEqual(last(b), { provider: 'deepseek-account', model: 'deepseek-flash', reasoningEffort: 'max' });
     b.setStatus('idle'); await wait(30); state = control.status().states.find(s => s.agentId === b.id); assert.equal(state.currentTier, 'fast'); assert.equal(b.followups.length, 1); assert.match(b.followups[0].content[0].text, /QUOTA/); assert.equal(b.followups[0].source.kind, 'auto-router');
+    assertCompleteContinuation(b);
     // Ordinary/default slot has no expert and no V4-Pro backup: after another
     // real Flash failure the error surfaces rather than selecting V4-Pro.
     const simple = new FakeAgent('agent-simple-fail', ctx); simple.setStatus('running'); ctx.emit('agent/inbox/inserted', { agent: simple, message: user('你好。') });
@@ -171,6 +181,7 @@ test('non-DeepSeek slow/stalled watchdog aborts and immediately falls back to De
     assert.equal(last(a).provider, 'deepseek-account'); assert.equal(last(a).model, 'deepseek-flash');
     let state = control.status().states.find(s => s.agentId === a.id); assert.equal(state.pendingRetry, true); assert.equal(state.attempts, 1); assert.deepEqual(state.history.map(h => h.event), ['initial_route', 'premium_slow_to_fast']);
     a.setStatus('idle'); await wait(30); assert.equal(a.followups.length, 1); assert.match(a.followups[0].content[0].text, /ROUTER_PREMIUM_FIRST_PROGRESS_TIMEOUT/);
+    assertCompleteContinuation(a);
 
     const b = new FakeAgent('agent-gui-safe', ctx); ctx.emit('agent/inbox/inserted', { agent: b, message: user('帮我打开桌面上的微信，用鼠标点击登录，并截图确认。') });
     assert.equal(last(b).provider, 'deepseek-account'); b.setStatus('running');
@@ -226,6 +237,7 @@ test('premium route suspected tool loop is cut early and falls back to DeepSeek 
     assert.equal(a.cancels.length, 1); assert.match(a.cancels[0].reason, /疑似死循环.*回退 DeepSeek/); assert.equal(last(a).provider, 'deepseek-account'); assert.equal(last(a).model, 'deepseek-flash');
     const st = control.status().states.find(s => s.agentId === a.id); assert.equal(st.currentTier, 'fast'); assert.equal(st.pendingRetry, true); assert.equal(st.history.at(-1).event, 'premium_slow_to_fast'); assert.equal(st.history.at(-1).failureCode, 'ROUTER_PREMIUM_TOOL_LOOP');
     a.setStatus('idle'); await wait(30); assert.equal(a.followups.length, 1); assert.match(a.followups[0].content[0].text, /ROUTER_PREMIUM_TOOL_LOOP/);
+    assertCompleteContinuation(a);
   } finally { ctx.dispose(); }
 });
 
